@@ -191,6 +191,7 @@ async function initDb() {
       } catch (e) {
         // ignore cleanup errors
       }
+      await bootstrapFolders(db);
     } catch (err) {
       console.error('Error executing schema.sql:', err.message);
       throw err;
@@ -426,8 +427,42 @@ async function initDb() {
       console.log(`Admin account created: ${adminEmail}`);
     }
 
+    await bootstrapFolders(db);
     console.log(`Database ready at ${dbPath}`);
     await db.close();
+  }
+}
+
+async function bootstrapFolders(db) {
+  try {
+    await db.exec(`
+      CREATE TABLE IF NOT EXISTS folders (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT UNIQUE NOT NULL
+      )
+    `);
+  } catch (e) {
+    // Ignore MySQL syntax mismatch, since MySQL is managed by schema.sql
+  }
+
+  try {
+    const fCount = await db.get("SELECT COUNT(*) AS count FROM folders");
+    if (fCount && fCount.count === 0) {
+      const defaultSubjects = [
+        'Mathematics', 'Data Structures', 'Digital Logic', 'Physics Lab',
+        'English', 'Computer Networks', 'Computer Networks Lab', 'Environmental Studies', 'Seminar / Free Slot'
+      ];
+      for (const sub of defaultSubjects) {
+        try {
+          await db.run("INSERT OR IGNORE INTO folders (name) VALUES (?)", [sub]);
+        } catch (err) {
+          await db.run("INSERT IGNORE INTO folders (name) VALUES (?)", [sub]);
+        }
+      }
+      console.log('[db] Bootstrapped default folders in database.');
+    }
+  } catch (err) {
+    console.error('Failed to bootstrap folders:', err.message);
   }
 }
 

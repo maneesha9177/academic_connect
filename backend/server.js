@@ -1432,15 +1432,13 @@ app.delete('/api/materials/folder/:subject', authenticateToken, requireLeaderOrA
     }
 
     const materialsList = await db.all(query, params);
-    if (materialsList.length === 0) {
-      return res.status(404).json({ error: 'No materials found in this folder' });
-    }
 
     // Delete DB records
     if (req.user.role === 'class_leader') {
       await db.run("DELETE FROM materials WHERE subject = ? AND branch = ? AND year = ? AND section = ?", [subject, req.user.branch, req.user.year, req.user.section]);
     } else {
       await db.run("DELETE FROM materials WHERE subject = ?", [subject]);
+      await db.run("DELETE FROM folders WHERE name = ?", [subject]);
     }
 
     // Attempt file unlinks
@@ -1456,6 +1454,117 @@ app.delete('/api/materials/folder/:subject', authenticateToken, requireLeaderOrA
     }
 
     res.json({ message: `Successfully deleted all materials in folder '${subject}'` });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  } finally {
+    await db.close();
+  }
+});
+
+// Fetch all Folders/Subjects
+app.get('/api/materials/folders', authenticateToken, async (req, res) => {
+  const db = await getDbConnection();
+  try {
+    const list = await db.all("SELECT * FROM folders ORDER BY name ASC");
+    res.json(list);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  } finally {
+    await db.close();
+  }
+});
+
+// Create dynamic folder (Admin/CR only)
+app.post('/api/materials/folders', authenticateToken, requireLeaderOrAdmin, async (req, res) => {
+  const { name } = req.body;
+  if (!name || !name.trim()) {
+    return res.status(400).json({ error: 'Folder name is required' });
+  }
+
+  const db = await getDbConnection();
+  try {
+    const folderExists = await db.get("SELECT * FROM folders WHERE name = ?", [name.trim()]);
+    if (folderExists) {
+      return res.status(400).json({ error: 'Folder already exists' });
+    }
+
+    await db.run("INSERT INTO folders (name) VALUES (?)", [name.trim()]);
+    res.status(201).json({ message: 'Folder created successfully' });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  } finally {
+    await db.close();
+  }
+});
+
+// Rename dynamic folder (Admin/CR only)
+app.put('/api/materials/folders/:oldName', authenticateToken, requireLeaderOrAdmin, async (req, res) => {
+  const { oldName } = req.params;
+  const { newName } = req.body;
+
+  if (!newName || !newName.trim()) {
+    return res.status(400).json({ error: 'New folder name is required' });
+  }
+
+  const db = await getDbConnection();
+  try {
+    const folderExists = await db.get("SELECT * FROM folders WHERE name = ?", [newName.trim()]);
+    if (folderExists) {
+      return res.status(400).json({ error: 'A folder with this name already exists' });
+    }
+
+    // Update in folders table
+    const result = await db.run("UPDATE folders SET name = ? WHERE name = ?", [newName.trim(), oldName]);
+    if (result.changes === 0) {
+      return res.status(404).json({ error: 'Folder not found' });
+    }
+
+    // Update subject in materials table
+    if (req.user.role === 'class_leader') {
+      await db.run(
+        "UPDATE materials SET subject = ? WHERE subject = ? AND branch = ? AND year = ? AND section = ?",
+        [newName.trim(), oldName, req.user.branch, req.user.year, req.user.section]
+      );
+    } else {
+      await db.run("UPDATE materials SET subject = ? WHERE subject = ?", [newName.trim(), oldName]);
+    }
+
+    res.json({ message: 'Folder renamed successfully' });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  } finally {
+    await db.close();
+  }
+});
+
+// Edit study material PDF details (Title/Due Date)
+app.put('/api/materials/:id', authenticateToken, requireLeaderOrAdmin, async (req, res) => {
+  const { id } = req.params;
+  const { title, due_date } = req.body;
+
+  if (!title || !title.trim()) {
+    return res.status(400).json({ error: 'Title is required' });
+  }
+
+  const db = await getDbConnection();
+  try {
+    const material = await db.get("SELECT * FROM materials WHERE id = ?", [id]);
+    if (!material) {
+      return res.status(404).json({ error: 'Material not found' });
+    }
+
+    if (req.user.role === 'class_leader') {
+      if (material.branch !== req.user.branch || material.year !== req.user.year || material.section !== req.user.section) {
+        return res.status(403).json({ error: 'Forbidden. CRs can only edit study materials within their own section.' });
+      }
+    }
+
+    await db.run(
+      "UPDATE materials SET title = ?, due_date = ? WHERE id = ?",
+      [title.trim(), due_date || null, id]
+    );
+
+    res.json({ message: 'Study material updated successfully' });
   } catch (error) {
     res.status(500).json({ error: error.message });
   } finally {

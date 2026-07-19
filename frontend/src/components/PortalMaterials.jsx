@@ -1,20 +1,30 @@
 import React, { useState, useEffect } from 'react';
-import { Book, Folder, FileText, Download, Plus, Trash, X, Upload, Check, RefreshCw } from 'lucide-react';
+import { Book, Folder, FileText, Download, Plus, Trash, X, Upload, Check, RefreshCw, Pencil } from 'lucide-react';
 
 import { API_BASE, apiRequest } from '../api/client';
-const SUBJECTS = [
-  'Mathematics', 'Data Structures', 'Digital Logic', 'Physics Lab',
-  'English', 'Computer Networks', 'Computer Networks Lab', 'Environmental Studies', 'Seminar / Free Slot'
-];
 
 export default function PortalMaterials({ user, token, timetable, onRefreshData }) {
   const [materials, setMaterials] = useState([]);
+  const [folders, setFolders] = useState([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedFolder, setSelectedFolder] = useState(null); // String subject folder name or null (view all folders)
   
+  // Folder actions
+  const [isFolderModalOpen, setIsFolderModalOpen] = useState(false);
+  const [newFolderName, setNewFolderName] = useState('');
+  
+  const [isRenameModalOpen, setIsRenameModalOpen] = useState(false);
+  const [folderToRename, setFolderToRename] = useState(null);
+  const [renameFolderInput, setRenameFolderInput] = useState('');
+
+  // Material actions
+  const [isEditMaterialModalOpen, setIsEditMaterialModalOpen] = useState(false);
+  const [materialToEdit, setMaterialToEdit] = useState(null);
+  const [editMaterialForm, setEditMaterialForm] = useState({ title: '', due_date: '' });
+
   // Form State
   const [uploadForm, setUploadForm] = useState({
-    subject: SUBJECTS[0],
+    subject: '',
     title: '',
     file: null,
     due_date: ''
@@ -27,8 +37,30 @@ export default function PortalMaterials({ user, token, timetable, onRefreshData 
   useEffect(() => {
     if (token) {
       fetchMaterials();
+      fetchFolders();
     }
   }, [token]);
+
+  const fetchFolders = async () => {
+    try {
+      const res = await fetch(`${API_BASE}/materials/folders`, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const names = data.map(f => f.name);
+        setFolders(names);
+        if (names.length > 0) {
+          setUploadForm(prev => ({
+            ...prev,
+            subject: names[0]
+          }));
+        }
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  };
 
   const fetchMaterials = async () => {
     try {
@@ -97,8 +129,9 @@ export default function PortalMaterials({ user, token, timetable, onRefreshData 
 
       if (res.ok) {
         setSuccessMsg('PDF uploaded successfully!');
-        setUploadForm({ subject: SUBJECTS[0], title: '', file: null, due_date: '' });
+        setUploadForm({ subject: folders[0] || '', title: '', file: null, due_date: '' });
         fetchMaterials();
+        fetchFolders();
         onRefreshData();
         setTimeout(() => {
           setIsModalOpen(false);
@@ -123,6 +156,7 @@ export default function PortalMaterials({ user, token, timetable, onRefreshData 
       });
       if (res.ok) {
         fetchMaterials();
+        fetchFolders();
         onRefreshData();
       } else {
         const data = await res.json();
@@ -142,6 +176,7 @@ export default function PortalMaterials({ user, token, timetable, onRefreshData 
       });
       if (res.ok) {
         fetchMaterials();
+        fetchFolders();
         onRefreshData();
       } else {
         const data = await res.json();
@@ -152,10 +187,91 @@ export default function PortalMaterials({ user, token, timetable, onRefreshData 
     }
   };
 
+  const handleCreateFolder = async (e) => {
+    e.preventDefault();
+    if (!newFolderName.trim()) return;
+    try {
+      const res = await fetch(`${API_BASE}/materials/folders`, {
+        method: 'POST',
+        headers: { 
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}` 
+        },
+        body: JSON.stringify({ name: newFolderName.trim() })
+      });
+      if (res.ok) {
+        setNewFolderName('');
+        setIsFolderModalOpen(false);
+        fetchFolders();
+      } else {
+        const data = await res.json();
+        alert(data.error || 'Failed to create folder');
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const handleRenameFolder = async (e) => {
+    e.preventDefault();
+    if (!renameFolderInput.trim() || !folderToRename) return;
+    try {
+      const res = await fetch(`${API_BASE}/materials/folders/${encodeURIComponent(folderToRename)}`, {
+        method: 'PUT',
+        headers: { 
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}` 
+        },
+        body: JSON.stringify({ newName: renameFolderInput.trim() })
+      });
+      if (res.ok) {
+        setIsRenameModalOpen(false);
+        setFolderToRename(null);
+        setRenameFolderInput('');
+        fetchMaterials();
+        fetchFolders();
+      } else {
+        const data = await res.json();
+        alert(data.error || 'Failed to rename folder');
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const handleEditMaterialSubmit = async (e) => {
+    e.preventDefault();
+    if (!editMaterialForm.title.trim() || !materialToEdit) return;
+    try {
+      const res = await fetch(`${API_BASE}/materials/${materialToEdit.id}`, {
+        method: 'PUT',
+        headers: { 
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}` 
+        },
+        body: JSON.stringify({ 
+          title: editMaterialForm.title.trim(), 
+          due_date: editMaterialForm.due_date || null 
+        })
+      });
+      if (res.ok) {
+        setIsEditMaterialModalOpen(false);
+        setMaterialToEdit(null);
+        setEditMaterialForm({ title: '', due_date: '' });
+        fetchMaterials();
+      } else {
+        const data = await res.json();
+        alert(data.error || 'Failed to edit material');
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
   // Group materials by subject
   const getSubjectCounts = () => {
     const counts = {};
-    SUBJECTS.forEach(sub => {
+    folders.forEach(sub => {
       counts[sub] = materials.filter(m => m.subject === sub).length;
     });
     return counts;
@@ -183,15 +299,19 @@ export default function PortalMaterials({ user, token, timetable, onRefreshData 
             </button>
           )}
         </div>
-
         <div style={{ display: 'flex', gap: '12px' }}>
-          <button className="btn btn-secondary" onClick={fetchMaterials} style={{ padding: '8px 16px' }}>
+          <button className="btn btn-secondary" onClick={() => { fetchMaterials(); fetchFolders(); }} style={{ padding: '8px 16px' }}>
             <RefreshCw size={14} /> Refresh Library
           </button>
           {user && (user.role === 'class_leader' || user.role === 'admin') && (
-            <button className="btn btn-primary" onClick={() => setIsModalOpen(true)} style={{ padding: '8px 16px' }}>
-              <Plus size={16} /> Upload PDF
-            </button>
+            <>
+              <button className="btn btn-secondary" onClick={() => setIsFolderModalOpen(true)} style={{ padding: '8px 16px' }}>
+                <Plus size={16} /> Create Folder
+              </button>
+              <button className="btn btn-primary" onClick={() => setIsModalOpen(true)} style={{ padding: '8px 16px' }}>
+                <Upload size={16} /> Upload PDF
+              </button>
+            </>
           )}
         </div>
       </div>
@@ -203,7 +323,7 @@ export default function PortalMaterials({ user, token, timetable, onRefreshData 
           gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))',
           gap: '20px'
         }}>
-          {SUBJECTS.map(subject => {
+          {folders.map(subject => {
             const count = folderCounts[subject] || 0;
             return (
               <div 
@@ -241,30 +361,57 @@ export default function PortalMaterials({ user, token, timetable, onRefreshData 
                   </p>
                 </div>
 
-                {user && (user.role === 'admin' || user.role === 'class_leader') && count > 0 && (
-                  <button
-                    className="icon-btn delete-folder-btn"
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      color: 'var(--accent-rose)',
-                      cursor: 'pointer',
-                      padding: '8px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      borderRadius: '6px',
-                      backgroundColor: 'rgba(244, 63, 94, 0.05)',
-                      flexShrink: 0
-                    }}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleDeleteFolder(subject);
-                    }}
-                    title="Delete all materials in this folder"
-                  >
-                    <Trash size={14} />
-                  </button>
+                {user && (user.role === 'admin' || user.role === 'class_leader') && (
+                  <div style={{ display: 'flex', gap: '6px', marginLeft: 'auto' }}>
+                    <button
+                      className="icon-btn edit-folder-btn"
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        color: 'var(--accent-cyan)',
+                        cursor: 'pointer',
+                        padding: '8px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        borderRadius: '6px',
+                        backgroundColor: 'rgba(6, 182, 212, 0.05)',
+                        flexShrink: 0
+                      }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setFolderToRename(subject);
+                        setRenameFolderInput(subject);
+                        setIsRenameModalOpen(true);
+                      }}
+                      title="Rename folder"
+                    >
+                      <Pencil size={14} />
+                    </button>
+                    <button
+                      className="icon-btn delete-folder-btn"
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        color: 'var(--accent-rose)',
+                        cursor: 'pointer',
+                        padding: '8px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        borderRadius: '6px',
+                        backgroundColor: 'rgba(244, 63, 94, 0.05)',
+                        flexShrink: 0
+                      }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleDeleteFolder(subject);
+                      }}
+                      title="Delete all materials in this folder"
+                    >
+                      <Trash size={14} />
+                    </button>
+                  </div>
                 )}
               </div>
             );
@@ -346,14 +493,28 @@ export default function PortalMaterials({ user, token, timetable, onRefreshData 
                   </a>
 
                   {user && (user.role === 'admin' || (user.role === 'class_leader' && user.branch === material.branch && user.year === material.year && user.section === material.section)) && (
-                    <button 
-                      className="btn btn-secondary" 
-                      style={{ padding: '6px 8px', color: 'var(--accent-rose)', borderColor: 'rgba(244, 63, 94, 0.2)' }}
-                      onClick={() => handleDeleteMaterial(material.id)}
-                      title="Delete material"
-                    >
-                      <Trash size={12} />
-                    </button>
+                    <>
+                      <button 
+                        className="btn btn-secondary" 
+                        style={{ padding: '6px 8px', color: 'var(--accent-cyan)', borderColor: 'rgba(6, 182, 212, 0.2)' }}
+                        onClick={() => {
+                          setMaterialToEdit(material);
+                          setEditMaterialForm({ title: material.title, due_date: material.due_date || '' });
+                          setIsEditMaterialModalOpen(true);
+                        }}
+                        title="Edit material details"
+                      >
+                        <Pencil size={12} />
+                      </button>
+                      <button 
+                        className="btn btn-secondary" 
+                        style={{ padding: '6px 8px', color: 'var(--accent-rose)', borderColor: 'rgba(244, 63, 94, 0.2)' }}
+                        onClick={() => handleDeleteMaterial(material.id)}
+                        title="Delete material"
+                      >
+                        <Trash size={12} />
+                      </button>
+                    </>
                   )}
                 </div>
               </div>
@@ -399,7 +560,7 @@ export default function PortalMaterials({ user, token, timetable, onRefreshData 
                     value={uploadForm.subject}
                     onChange={e => setUploadForm({ ...uploadForm, subject: e.target.value })}
                   >
-                    {SUBJECTS.map(sub => <option key={sub}>{sub}</option>)}
+                    {folders.map(sub => <option key={sub}>{sub}</option>)}
                   </select>
                 </div>
 
@@ -451,6 +612,136 @@ export default function PortalMaterials({ user, token, timetable, onRefreshData 
                   ) : (
                     <><Check size={14} /> Upload PDF Document</>
                   )}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Create Folder Modal */}
+      {isFolderModalOpen && (
+        <div className="modal-backdrop" onClick={() => setIsFolderModalOpen(false)}>
+          <div className="modal-card" onClick={e => e.stopPropagation()}>
+            <div className="modal-header">
+              <h3 style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Folder size={18} /> Create New Folder
+              </h3>
+              <button className="icon-btn" onClick={() => setIsFolderModalOpen(false)}>
+                <X size={18} />
+              </button>
+            </div>
+            
+            <form onSubmit={handleCreateFolder}>
+              <div className="modal-body">
+                <div className="input-group">
+                  <label>Folder / Subject Name</label>
+                  <input 
+                    type="text" 
+                    className="input-field" 
+                    placeholder="e.g. Advanced Calculus"
+                    value={newFolderName}
+                    onChange={e => setNewFolderName(e.target.value)}
+                    required
+                  />
+                </div>
+              </div>
+              
+              <div className="modal-footer">
+                <button type="button" className="btn btn-secondary" onClick={() => setIsFolderModalOpen(false)}>
+                  Cancel
+                </button>
+                <button type="submit" className="btn btn-primary">
+                  <Check size={14} /> Create Folder
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Rename Folder Modal */}
+      {isRenameModalOpen && (
+        <div className="modal-backdrop" onClick={() => setIsRenameModalOpen(false)}>
+          <div className="modal-card" onClick={e => e.stopPropagation()}>
+            <div className="modal-header">
+              <h3 style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Pencil size={18} /> Rename Folder
+              </h3>
+              <button className="icon-btn" onClick={() => setIsRenameModalOpen(false)}>
+                <X size={18} />
+              </button>
+            </div>
+            
+            <form onSubmit={handleRenameFolder}>
+              <div className="modal-body">
+                <div className="input-group">
+                  <label>New Name for "{folderToRename}"</label>
+                  <input 
+                    type="text" 
+                    className="input-field" 
+                    value={renameFolderInput}
+                    onChange={e => setRenameFolderInput(e.target.value)}
+                    required
+                  />
+                </div>
+              </div>
+              
+              <div className="modal-footer">
+                <button type="button" className="btn btn-secondary" onClick={() => setIsRenameModalOpen(false)}>
+                  Cancel
+                </button>
+                <button type="submit" className="btn btn-primary">
+                  <Check size={14} /> Save Rename
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Material Modal */}
+      {isEditMaterialModalOpen && (
+        <div className="modal-backdrop" onClick={() => setIsEditMaterialModalOpen(false)}>
+          <div className="modal-card" onClick={e => e.stopPropagation()}>
+            <div className="modal-header">
+              <h3 style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Pencil size={18} /> Edit Study Material Details
+              </h3>
+              <button className="icon-btn" onClick={() => setIsEditMaterialModalOpen(false)}>
+                <X size={18} />
+              </button>
+            </div>
+            
+            <form onSubmit={handleEditMaterialSubmit}>
+              <div className="modal-body">
+                <div className="input-group">
+                  <label>Material Title</label>
+                  <input 
+                    type="text" 
+                    className="input-field" 
+                    value={editMaterialForm.title}
+                    onChange={e => setEditMaterialForm({ ...editMaterialForm, title: e.target.value })}
+                    required
+                  />
+                </div>
+                <div className="input-group">
+                  <label>Submission Due Date (Optional)</label>
+                  <input 
+                    type="date" 
+                    className="input-field" 
+                    value={editMaterialForm.due_date}
+                    onChange={e => setEditMaterialForm({ ...editMaterialForm, due_date: e.target.value })}
+                  />
+                </div>
+              </div>
+              
+              <div className="modal-footer">
+                <button type="button" className="btn btn-secondary" onClick={() => setIsEditMaterialModalOpen(false)}>
+                  Cancel
+                </button>
+                <button type="submit" className="btn btn-primary">
+                  <Check size={14} /> Update Details
                 </button>
               </div>
             </form>
