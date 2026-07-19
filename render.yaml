@@ -8,12 +8,4 @@ services:
     buildCommand: "bash -lc 'cd backend && npm ci --unsafe-perm && npm rebuild --build-from-source sqlite3 || true && cd ../frontend && npm ci && npm run build'"
     startCommand: "bash -lc 'cd backend && npm start'"
     root: .
-  - type: worker
-    name: smart-timetable-worker
-    env: node
-    region: oregon
-    branch: master
-    plan: free
-    buildCommand: "bash -lc 'cd backend && npm ci --unsafe-perm && npm rebuild --build-from-source sqlite3 || true'"
-    startCommand: "bash -lc 'cd backend && node worker.js'"
-    root: .
+

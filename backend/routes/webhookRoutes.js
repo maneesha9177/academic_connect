@@ -252,4 +252,35 @@ router.post('/generate-key', (req, res) => {
   });
 });
 
+/**
+ * POST /api/webhook/telegram/:token
+ * 
+ * Secure Telegram Webhook endpoint. Incoming updates from Telegram are validated
+ * against the bot token and processed by the bot instance.
+ */
+router.post('/telegram/:token', (req, res) => {
+  const { token } = req.params;
+  const expectedToken = process.env.TELEGRAM_BOT_TOKEN;
+
+  if (!expectedToken || token !== expectedToken) {
+    console.warn(`[Telegram Webhook] Unauthorized request received with token parameter: ${token}`);
+    return res.sendStatus(401);
+  }
+
+  try {
+    const telegramService = require('../services/telegramService');
+    const bot = telegramService.getBotInstance();
+    if (bot) {
+      bot.processUpdate(req.body);
+    } else {
+      console.warn('[Telegram Webhook] Received update but Bot instance is disabled/not initialized.');
+    }
+  } catch (err) {
+    console.error('[Telegram Webhook] Error processing update:', err.message);
+  }
+
+  // Always return 200 OK to acknowledge receipt to Telegram
+  return res.sendStatus(200);
+});
+
 module.exports = router;

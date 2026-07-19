@@ -27,9 +27,20 @@ function getBotInstance() {
       return null;
     }
     try {
-      // Start polling to receive messages
-      botInstance = new TelegramBot(token, { polling: true });
-      console.log('Telegram Service Bot initialized with polling: true.');
+      // Webhook mode: do not enable polling
+      botInstance = new TelegramBot(token, { polling: false });
+      console.log('Telegram Service Bot initialized in Webhook mode (polling disabled).');
+
+      // Register Webhook automatically using Render URL or APP_URL
+      const webhookBase = process.env.RENDER_EXTERNAL_URL || process.env.APP_URL;
+      if (webhookBase) {
+        const webhookUrl = `${webhookBase.replace(/\/$/, '')}/api/webhook/telegram/${token}`;
+        botInstance.setWebHook(webhookUrl)
+          .then(() => console.log(`[Telegram Service] Webhook registered successfully: ${webhookUrl}`))
+          .catch(err => console.error(`[Telegram Service] Failed to register Webhook at ${webhookUrl}:`, err.message));
+      } else {
+        console.warn('[Telegram Service] WARNING: Neither RENDER_EXTERNAL_URL nor APP_URL is defined. Telegram Webhook was not registered automatically.');
+      }
 
       // Set command suggestions in the Telegram app menu
       botInstance.setMyCommands([
