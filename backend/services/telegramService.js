@@ -165,6 +165,18 @@ function getBotInstance() {
             sendHelpMessage(chatId);
             break;
           default:
+            try {
+              // Send typing status indicator
+              botInstance.sendChatAction(chatId, 'typing').catch(() => {});
+              
+              // Get reply from Gemini AI with Smart Timetable context
+              const { callGeminiAI } = require('../routes/webhookRoutes');
+              const reply = await callGeminiAI(text);
+              
+              botInstance.sendMessage(chatId, reply, { parse_mode: 'HTML', ...defaultKeyboard });
+            } catch (err) {
+              console.error('[Bot AI fallback error]:', err.message);
+            }
             break;
         }
       });

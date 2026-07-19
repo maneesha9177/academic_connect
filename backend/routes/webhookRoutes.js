@@ -283,4 +283,5 @@ router.post('/telegram/:token', (req, res) => {
   return res.sendStatus(200);
 });
 
+router.callGeminiAI = callGeminiAI;
 module.exports = router;
