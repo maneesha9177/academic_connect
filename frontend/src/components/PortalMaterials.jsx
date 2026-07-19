@@ -133,6 +133,25 @@ export default function PortalMaterials({ user, token, timetable, onRefreshData 
     }
   };
 
+  const handleDeleteFolder = async (subject) => {
+    if (!window.confirm(`Are you sure you want to delete ALL study materials in the "${subject}" folder?`)) return;
+    try {
+      const res = await fetch(`${API_BASE}/materials/folder/${encodeURIComponent(subject)}`, {
+        method: 'DELETE',
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      if (res.ok) {
+        fetchMaterials();
+        onRefreshData();
+      } else {
+        const data = await res.json();
+        alert(data.error || 'Failed to delete folder');
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
   // Group materials by subject
   const getSubjectCounts = () => {
     const counts = {};
@@ -221,6 +240,32 @@ export default function PortalMaterials({ user, token, timetable, onRefreshData 
                     {count} PDF file{count !== 1 ? 's' : ''} available
                   </p>
                 </div>
+
+                {user && (user.role === 'admin' || user.role === 'class_leader') && count > 0 && (
+                  <button
+                    className="icon-btn delete-folder-btn"
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      color: 'var(--accent-rose)',
+                      cursor: 'pointer',
+                      padding: '8px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      borderRadius: '6px',
+                      backgroundColor: 'rgba(244, 63, 94, 0.05)',
+                      flexShrink: 0
+                    }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleDeleteFolder(subject);
+                    }}
+                    title="Delete all materials in this folder"
+                  >
+                    <Trash size={14} />
+                  </button>
+                )}
               </div>
             );
           })}

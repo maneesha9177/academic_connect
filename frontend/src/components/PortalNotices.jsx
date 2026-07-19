@@ -242,6 +242,11 @@ export default function PortalNotices({ user, token, announcements, onRefreshDat
                         {isEmergency ? 'Emergency' : 'Class Notice'}
                       </span>
                     </div>
+                    {/* Date displayed at the top of the announcement content */}
+                    <div style={{ fontSize: '11px', color: 'var(--text-secondary)', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '6px', opacity: 0.8 }}>
+                      <Calendar size={12} />
+                      <span>{new Date(a.created_at).toLocaleDateString()}</span>
+                    </div>
                     <h4 className="notice-card-title">{a.title}</h4>
                     <p className="notice-card-body">{a.message}</p>
                   </div>
@@ -252,7 +257,6 @@ export default function PortalNotices({ user, token, announcements, onRefreshDat
                       {a.due_date && (
                         <span style={{ color: 'var(--accent-rose)', fontWeight: 'bold', marginRight: '8px' }}>Due: {a.due_date}</span>
                       )}
-                      <span>{new Date(a.created_at).toLocaleDateString()}</span>
                       {user && (user.role === 'admin' || (user.role === 'class_leader' && a.branch === user.branch && a.year === user.year && a.section === user.section)) && (
                         <>
                           <button 

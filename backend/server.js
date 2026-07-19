@@ -1418,6 +1418,51 @@ app.delete('/api/materials/:id', authenticateToken, requireLeaderOrAdmin, async 
   }
 });
 
+// Delete Folder (All materials under a subject folder for Admin or CR matching class)
+app.delete('/api/materials/folder/:subject', authenticateToken, requireLeaderOrAdmin, async (req, res) => {
+  const { subject } = req.params;
+  const db = await getDbConnection();
+  try {
+    let query = "SELECT * FROM materials WHERE subject = ?";
+    const params = [subject];
+
+    if (req.user.role === 'class_leader') {
+      query += " AND branch = ? AND year = ? AND section = ?";
+      params.push(req.user.branch, req.user.year, req.user.section);
+    }
+
+    const materialsList = await db.all(query, params);
+    if (materialsList.length === 0) {
+      return res.status(404).json({ error: 'No materials found in this folder' });
+    }
+
+    // Delete DB records
+    if (req.user.role === 'class_leader') {
+      await db.run("DELETE FROM materials WHERE subject = ? AND branch = ? AND year = ? AND section = ?", [subject, req.user.branch, req.user.year, req.user.section]);
+    } else {
+      await db.run("DELETE FROM materials WHERE subject = ?", [subject]);
+    }
+
+    // Attempt file unlinks
+    for (const m of materialsList) {
+      const fullPath = path.join(__dirname, 'uploads', path.basename(m.file_path));
+      if (fs.existsSync(fullPath)) {
+        try {
+          fs.unlinkSync(fullPath);
+        } catch (e) {
+          console.error(`Failed to unlink file ${fullPath}:`, e.message);
+        }
+      }
+    }
+
+    res.json({ message: `Successfully deleted all materials in folder '${subject}'` });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  } finally {
+    await db.close();
+  }
+});
+
 // ----------------- NOTIFICATIONS HISTORY API -----------------
 
 app.get('/api/notifications', authenticateToken, async (req, res) => {
