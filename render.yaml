@@ -3,8 +3,8 @@ services:
     name: smart-timetable
     env: node
     region: oregon
-    branch: main
+    branch: master
     plan: free
-    buildCommand: "bash -lc 'cd backend && npm install && cd ../frontend && npm install && npm run build'"
-    startCommand: "npm run start"
+    buildCommand: "bash -lc 'cd backend && npm ci && cd ../frontend && npm ci && npm run build'"
+    startCommand: "bash -lc 'cd backend && npm start'"
     root: .
