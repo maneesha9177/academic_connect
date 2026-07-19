@@ -422,6 +422,13 @@ export default function PortalMaterials({ user, token, timetable, onRefreshData 
       {/* B. LIST OF FILES INSIDE SELECTED FOLDER */}
       {selectedFolder && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', maxWidth: '800px' }}>
+          <button 
+            className="btn btn-secondary"
+            style={{ width: 'fit-content', padding: '8px 16px', display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', marginBottom: '4px' }}
+            onClick={() => setSelectedFolder(null)}
+          >
+            ← Back to Subject Folders
+          </button>
           {materials.filter(m => m.subject === selectedFolder).length === 0 ? (
             <div className="portal-card" style={{ textAlign: 'center', padding: '60px', color: 'var(--text-muted)' }}>
               <FileText size={48} style={{ marginBottom: '12px', opacity: 0.3, margin: '0 auto 12px auto' }} />
