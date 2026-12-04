@@ -741,6 +741,7 @@ export default function App() {
               token={token}
               clock={clock}
               onRefreshData={handleRefreshData}
+              refreshTrigger={refreshTrigger}
             />
           )}
 

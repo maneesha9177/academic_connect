@@ -1,10 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Plus, Trash, Edit, BookOpen, Clock, User, Filter, X, Check, Search } from 'lucide-react';
 
 import { API_BASE, apiRequest } from '../api/client';
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
-export default function PortalTimetable({ user, token, clock, onRefreshData }) {
+export default function PortalTimetable({ user, token, clock, onRefreshData, refreshTrigger }) {
   const isAdmin = user && user.role === 'admin';
   const [filterBranch, setFilterBranch] = useState(user ? user.branch : 'AI&DS');
   const [filterYear, setFilterYear] = useState(isAdmin ? 'ALL' : (user ? user.year : '1st'));
@@ -51,10 +51,6 @@ export default function PortalTimetable({ user, token, clock, onRefreshData }) {
   const [uploading, setUploading] = useState(false);
 
   useEffect(() => {
-    fetchTimetable();
-  }, [filterBranch, filterYear, filterSection]);
-
-  useEffect(() => {
     if (user && user.role !== 'admin') {
       setFilterBranch(user.branch);
       setFilterYear(user.year);
@@ -66,7 +62,7 @@ export default function PortalTimetable({ user, token, clock, onRefreshData }) {
     console.log('Number of cards rendered in UI:', timetable.length);
   }, [timetable]);
 
-  const fetchTimetable = async () => {
+  const fetchTimetable = useCallback(async () => {
     console.log(`[Timetable] Fetching: branch=${filterBranch}, year=${filterYear}, section=${filterSection}`);
     try {
       const res = await fetch(`${API_BASE}/timetable?branch=${filterBranch}&year=${filterYear}&section=${filterSection}&t=${Date.now()}`, {
@@ -90,7 +86,11 @@ export default function PortalTimetable({ user, token, clock, onRefreshData }) {
     } catch (e) {
       console.error('[Timetable] Fetch error:', e);
     }
-  };
+  }, [filterBranch, filterYear, filterSection, token]);
+
+  useEffect(() => {
+    fetchTimetable();
+  }, [fetchTimetable, refreshTrigger]);
 
   const handleImageUpload = async (e) => {
     e.preventDefault();
