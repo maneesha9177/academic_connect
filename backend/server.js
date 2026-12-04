@@ -11,6 +11,7 @@ const { simulatedClock, checkNotifications } = require('./notificationScheduler'
 const webhookRoutes = require('./routes/webhookRoutes');
 const telegramService = require('./services/telegramService');
 const { isAnnouncementExpired, parseAnnouncementExpiryDate } = require('./utils/announcementExpiry');
+const { buildTimetableQuery, sortAndDeduplicateTimetableRows } = require('./utils/timetableQuery');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -423,69 +424,21 @@ app.get('/api/timetable', authenticateToken, async (req, res) => {
     const totalDbRows = await db.get('SELECT COUNT(*) as count FROM timetable');
     console.log('Number of rows in database:', totalDbRows?.count || 0);
 
-    let query = "SELECT * FROM timetable WHERE 1=1";
-    let params = [];
-
-    if (targetBranch && targetBranch !== 'ALL') {
-      query += " AND branch = ?";
-      params.push(targetBranch);
-    }
-    if (targetYear) {
-      if (targetYear === 'ALL') {
-        query += " AND year = 'ALL'";
-      } else {
-        query += " AND (year = ? OR year = 'ALL')";
-        params.push(targetYear);
-      }
-    }
-    if (targetSection) {
-      if (targetSection === 'ALL') {
-        query += " AND section = 'ALL'";
-      } else {
-        query += " AND (section = ? OR section = 'ALL')";
-        params.push(targetSection);
-      }
-    }
-    if (day) {
-      query += " AND day = ?";
-      params.push(day);
-    }
-
-    query += ` ORDER BY CASE day 
-      WHEN 'Monday' THEN 1 
-      WHEN 'Tuesday' THEN 2 
-      WHEN 'Wednesday' THEN 3 
-      WHEN 'Thursday' THEN 4 
-      WHEN 'Friday' THEN 5 
-      ELSE 6 END, start_time ASC`;
-
+    const { query, params } = buildTimetableQuery({
+      branch: targetBranch,
+      year: targetYear,
+      section: targetSection,
+      day
+    });
     const list = await db.all(query, params);
-
-    // Deduplicate slots: prioritize specific year/section over 'ALL' for the same day and start_time
-    const uniqueSlots = {};
-    for (const slot of list) {
-      const key = `${slot.day}_${slot.start_time}`;
-      const existing = uniqueSlots[key];
-      if (!existing) {
-        uniqueSlots[key] = slot;
-      } else {
-        const existingIsAll = existing.year === 'ALL' || existing.section === 'ALL';
-        const currentIsAll = slot.year === 'ALL' || slot.section === 'ALL';
-        if (existingIsAll && !currentIsAll) {
-          uniqueSlots[key] = slot;
-        }
-      }
-    }
-
-    const deduplicatedList = Object.values(uniqueSlots).sort((a, b) => {
-      const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-      const dayDiff = days.indexOf(a.day) - days.indexOf(b.day);
-      if (dayDiff !== 0) return dayDiff;
-      return a.start_time.localeCompare(b.start_time);
+    const sortedList = sortAndDeduplicateTimetableRows(list, {
+      branch: targetBranch,
+      year: targetYear,
+      section: targetSection
     });
 
-    console.log('Number of rows returned by API:', deduplicatedList.length);
-    res.json(deduplicatedList);
+    console.log('Number of rows returned by API:', sortedList.length);
+    res.json(sortedList);
   } catch (error) {
     res.status(500).json({ error: error.message });
   } finally {
