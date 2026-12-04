@@ -11,8 +11,19 @@ The Telegram bot has been converted from long polling to Webhooks. Updates from 
 Ensure the following variables are configured:
 
 - `TELEGRAM_BOT_TOKEN`: The API token obtained from @BotFather.
-- `APP_URL`: The base URL of your backend server (e.g., `http://localhost:5000` or the public staging URL).
+- `APP_URL`: The publicly reachable HTTPS base URL of your backend server. Telegram cannot deliver webhooks to `http://localhost`.
 - `RENDER_EXTERNAL_URL`: Automatically provided by Render for Web Services (e.g., `https://smart-timetable.onrender.com`). Used as the webhook base URL in production.
+
+For local development, Telegram cannot send webhook updates directly to your computer. Use a publicly reachable HTTPS tunnel for `APP_URL`, or test the bot on its deployed HTTPS service. The application does not switch to polling automatically, so local startup will not take over a production bot.
+
+## Database Persistence
+
+SQLite is the default for local development and stores data in `backend/timetable.db`.
+To keep SQLite data across deployments, mount persistent storage and set
+`SQLITE_DB_PATH` to a file inside that mount. Without a persistent disk, an
+ephemeral deployment can lose its SQLite database when the service restarts or
+is redeployed. Alternatively, configure `DATABASE_TYPE=mysql` and the `DB_*`
+variables to use a persistent MySQL database.
 
 ### Automatic Webhook Registration
 

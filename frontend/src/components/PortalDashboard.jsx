@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { BookOpen, Bell, Clock, Calendar, ArrowRight, UserCheck } from 'lucide-react';
-import { getTodayInfo } from '../api/client';
+import { apiRequest, getTodayInfo } from '../api/client';
 
 export default function PortalDashboard({
   user,
@@ -22,13 +22,8 @@ export default function PortalDashboard({
     if (token) {
       const fetchMaterials = async () => {
         try {
-          const res = await fetch(`/api/materials`, {
-            headers: { 'Authorization': `Bearer ${token}` }
-          });
-          if (res.ok) {
-            const data = await res.json();
-            setMaterials(data);
-          }
+          const data = await apiRequest('/materials', { token });
+          setMaterials(data);
         } catch (e) {
           console.error("Dashboard failed to fetch materials for deadlines:", e);
         }

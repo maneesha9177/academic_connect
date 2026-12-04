@@ -52,13 +52,13 @@ async function callGeminiAI(userMessage) {
   const systemPrompt = `You are a helpful AI assistant for the Smart College Timetable & Notification System for the AI&DS branch.
 You help students with:
 - Checking today's timetable and class schedules
-- Finding out about upcoming exams and assignments
 - Reading announcements and notices from faculty
-- Understanding attendance requirements
+- Finding uploaded study notes and materials
 - General college-related queries
 
 Keep your replies concise, friendly, and helpful. 
-If a student asks about specific data (like their timetable), tell them to use the bot commands like /today, /next, /assignments, /exams, /attendance, /announcements.
+For timetable questions, direct students to /timetable. For notices, use /announcements. For uploaded materials, use /notes.
+Do not claim to provide assignment, exam, or attendance data because those bot commands are not implemented.
 If it's a general question, answer it helpfully.
 Always respond in English.`;
 
@@ -115,25 +115,25 @@ function generateSmartFallback(message) {
     return "👋 Hello! I'm your Smart Timetable AI assistant. Use /help to see all available commands.";
   }
   if (lower.includes('timetable') || lower.includes('class') || lower.includes('today')) {
-    return "📅 Use the /today command to see today's class schedule!";
+    return "📅 Use /timetable to see today's class schedule.";
   }
   if (lower.includes('assignment')) {
-    return "📚 Use /assignments to view all pending assignments with due dates.";
+    return "📚 Assignment lookup is not available in the bot yet. Check the website for assignment details.";
   }
   if (lower.includes('exam')) {
-    return "📝 Use /exams to check upcoming exam schedules.";
+    return "📝 Exam lookup is not available in the bot yet. Check the website for exam details.";
   }
   if (lower.includes('attendance')) {
-    return "📊 Use /attendance to check your attendance percentage for each subject.";
+    return "📊 Attendance lookup is not available in the bot yet. Check the website for your attendance details.";
   }
   if (lower.includes('announcement') || lower.includes('notice')) {
-    return "📢 Use /announcements to read the latest notices from your faculty.";
+    return "📢 Use /announcements to read the latest notices.";
   }
   if (lower.includes('next') || lower.includes('upcoming')) {
-    return "⏰ Use /next to find out which class is coming up next!";
+    return "⏰ Use /timetable to see today's class schedule.";
   }
   if (lower.includes('help') || lower.includes('command')) {
-    return `ℹ️ Available commands:\n/today - Today's timetable\n/next - Next class\n/assignments - Pending assignments\n/exams - Upcoming exams\n/attendance - Attendance %\n/announcements - Latest notices\n/help - This menu`;
+    return `ℹ️ Available commands:\n/register - Subscribe with your roll number\n/timetable - Today's timetable\n/notes - Recent study materials\n/announcements - Latest notices\n/myprofile - Your subscription details\n/logout - Unsubscribe\n/help - This menu`;
   }
 
   return "🤖 I'm your Smart Timetable assistant! Use /help to see all available commands, or ask me anything about your classes.";
@@ -263,23 +263,23 @@ router.post('/telegram/:token', (req, res) => {
   const expectedToken = process.env.TELEGRAM_BOT_TOKEN;
 
   if (!expectedToken || token !== expectedToken) {
-    console.warn(`[Telegram Webhook] Unauthorized request received with token parameter: ${token}`);
+    console.warn('[Telegram Webhook] Unauthorized request received.');
     return res.sendStatus(401);
   }
 
   try {
     const telegramService = require('../services/telegramService');
     const bot = telegramService.getBotInstance();
-    if (bot) {
-      bot.processUpdate(req.body);
-    } else {
-      console.warn('[Telegram Webhook] Received update but Bot instance is disabled/not initialized.');
+    if (!bot) {
+      console.error('[Telegram Webhook] Bot is unavailable; asking Telegram to retry the update.');
+      return res.sendStatus(503);
     }
+    bot.processUpdate(req.body);
   } catch (err) {
     console.error('[Telegram Webhook] Error processing update:', err.message);
+    return res.sendStatus(500);
   }
 
-  // Always return 200 OK to acknowledge receipt to Telegram
   return res.sendStatus(200);
 });
 

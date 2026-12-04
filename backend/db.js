@@ -6,7 +6,11 @@ const bcrypt = require('bcryptjs');
 const mysql = require('mysql2/promise');
 const fs = require('fs');
 
-const dbPath = path.join(__dirname, 'timetable.db');
+const dbPath = process.env.SQLITE_DB_PATH
+  ? (path.isAbsolute(process.env.SQLITE_DB_PATH)
+      ? process.env.SQLITE_DB_PATH
+      : path.resolve(__dirname, process.env.SQLITE_DB_PATH))
+  : path.join(__dirname, 'timetable.db');
 const useMysql = process.env.DATABASE_TYPE === 'mysql';
 
 let mysqlPool = null;
@@ -232,37 +236,6 @@ async function initDb() {
       }
     }
 
-    // Dynamic schema update: ensure due_date column exists in materials
-    try {
-      await db.exec('ALTER TABLE materials ADD COLUMN due_date TEXT');
-      console.log('Successfully altered materials table to add due_date column.');
-    } catch (e) {
-      if (!e.message.includes('duplicate column name')) {
-        console.warn('Altering materials table warning:', e.message);
-      }
-    }
-
-    // Dynamic schema update: ensure due_date column exists in announcements
-    try {
-      await db.exec('ALTER TABLE announcements ADD COLUMN due_date TEXT');
-      console.log('Successfully altered announcements table to add due_date column.');
-    } catch (e) {
-      if (!e.message.includes('duplicate column name')) {
-        console.warn('Altering announcements table warning:', e.message);
-      }
-    }
-
-    // Clean up old ALL timetable rows and timetable images
-    try {
-      const del1 = await db.run("DELETE FROM timetable WHERE year = 'ALL' OR section = 'ALL' OR branch = 'ALL'");
-      const del2 = await db.run("DELETE FROM timetable_images WHERE year = 'ALL' OR section = 'ALL' OR branch = 'ALL'");
-      if (del1.changes > 0 || del2.changes > 0) {
-        console.log(`Cleaned up demo/ALL records: ${del1.changes} timetable slots, ${del2.changes} images.`);
-      }
-    } catch (e) {
-      console.warn('Database cleanup warning:', e.message);
-    }
-
     await db.exec(`
       CREATE TABLE IF NOT EXISTS timetable (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -287,6 +260,7 @@ async function initDb() {
         year TEXT,
         section TEXT,
         created_by TEXT NOT NULL,
+        due_date TEXT,
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP
       )
     `);
@@ -331,9 +305,21 @@ async function initDb() {
         year TEXT NOT NULL,
         section TEXT NOT NULL,
         uploaded_by TEXT NOT NULL,
+        due_date TEXT,
         uploaded_at DATETIME DEFAULT CURRENT_TIMESTAMP
       )
     `);
+
+    // Migrate existing SQLite databases after ensuring both tables exist.
+    const announcementColumns = await db.all('PRAGMA table_info(announcements)');
+    if (!announcementColumns.some(column => column.name === 'due_date')) {
+      await db.exec('ALTER TABLE announcements ADD COLUMN due_date TEXT');
+    }
+
+    const materialColumns = await db.all('PRAGMA table_info(materials)');
+    if (!materialColumns.some(column => column.name === 'due_date')) {
+      await db.exec('ALTER TABLE materials ADD COLUMN due_date TEXT');
+    }
 
     await db.exec(`
       CREATE TABLE IF NOT EXISTS timetable_images (
@@ -346,6 +332,13 @@ async function initDb() {
         PRIMARY KEY (branch, year, section)
       )
     `);
+
+    // Remove legacy demo records after the tables are guaranteed to exist.
+    const del1 = await db.run("DELETE FROM timetable WHERE year = 'ALL' OR section = 'ALL' OR branch = 'ALL'");
+    const del2 = await db.run("DELETE FROM timetable_images WHERE year = 'ALL' OR section = 'ALL' OR branch = 'ALL'");
+    if (del1.changes > 0 || del2.changes > 0) {
+      console.log(`Cleaned up demo/ALL records: ${del1.changes} timetable slots, ${del2.changes} images.`);
+    }
 
     await db.exec(`
       CREATE TABLE IF NOT EXISTS telegram_users (

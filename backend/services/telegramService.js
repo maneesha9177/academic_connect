@@ -34,12 +34,24 @@ function getBotInstance() {
       // Register Webhook automatically using Render URL or APP_URL
       const webhookBase = process.env.RENDER_EXTERNAL_URL || process.env.APP_URL;
       if (webhookBase) {
-        const webhookUrl = `${webhookBase.replace(/\/$/, '')}/api/webhook/telegram/${token}`;
-        botInstance.setWebHook(webhookUrl)
-          .then(() => console.log(`[Telegram Service] Webhook registered successfully: ${webhookUrl}`))
-          .catch(err => console.error(`[Telegram Service] Failed to register Webhook at ${webhookUrl}:`, err.message));
+        let webhookUrl;
+        try {
+          webhookUrl = new URL(
+            `${webhookBase.replace(/\/$/, '')}/api/webhook/telegram/${token}`
+          );
+        } catch {
+          console.error('[Telegram Service] Invalid webhook URL. Set APP_URL to a public HTTPS URL.');
+        }
+
+        if (webhookUrl && webhookUrl.protocol !== 'https:') {
+          console.error('[Telegram Service] Webhooks require a public HTTPS URL. Local HTTP URLs cannot receive Telegram updates.');
+        } else if (webhookUrl) {
+          botInstance.setWebHook(webhookUrl.toString())
+            .then(() => console.log('[Telegram Service] Webhook registered successfully.'))
+            .catch(err => console.error('[Telegram Service] Failed to register webhook:', err.message));
+        }
       } else {
-        console.warn('[Telegram Service] WARNING: Neither RENDER_EXTERNAL_URL nor APP_URL is defined. Telegram Webhook was not registered automatically.');
+        console.error('[Telegram Service] Telegram updates are disabled until APP_URL is set to a public HTTPS URL.');
       }
 
       // Set command suggestions in the Telegram app menu
@@ -173,7 +185,7 @@ function getBotInstance() {
               const { callGeminiAI } = require('../routes/webhookRoutes');
               const reply = await callGeminiAI(text);
               
-              botInstance.sendMessage(chatId, reply, { parse_mode: 'HTML', ...defaultKeyboard });
+              botInstance.sendMessage(chatId, reply, defaultKeyboard);
             } catch (err) {
               console.error('[Bot AI fallback error]:', err.message);
             }
