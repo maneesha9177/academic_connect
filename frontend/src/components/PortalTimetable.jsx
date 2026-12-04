@@ -65,7 +65,13 @@ export default function PortalTimetable({ user, token, clock, onRefreshData, ref
   const fetchTimetable = useCallback(async () => {
     console.log(`[Timetable] Fetching: branch=${filterBranch}, year=${filterYear}, section=${filterSection}`);
     try {
-      const res = await fetch(`${API_BASE}/timetable?branch=${filterBranch}&year=${filterYear}&section=${filterSection}&t=${Date.now()}`, {
+      const scopeQuery = new URLSearchParams({
+        branch: filterBranch,
+        year: filterYear,
+        section: filterSection,
+        t: String(Date.now())
+      });
+      const res = await fetch(`${API_BASE}/timetable?${scopeQuery}`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       if (res.ok) {
@@ -74,7 +80,7 @@ export default function PortalTimetable({ user, token, clock, onRefreshData, ref
         setTimetable(data);
       }
       
-      const imgRes = await fetch(`${API_BASE}/timetable/image?branch=${filterBranch}&year=${filterYear}&section=${filterSection}&t=${Date.now()}`, {
+      const imgRes = await fetch(`${API_BASE}/timetable/image?${scopeQuery}`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       if (imgRes.ok) {
